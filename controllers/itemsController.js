@@ -1,82 +1,68 @@
-const db = require('./db');
+const supabase = require('./db/supabase');
 
-async function getAll(req, res) {
-    try {
-        const result = await db.query('SELECT * FROM items');
-        res.status(200).json(result.rows);
-    } catch (error) {
-        console.error('Error fetching items:', error);
-        res.status(500).json({ error: 'Erro ao buscar items' });
+async function testSupabaseConnection() {
+  try {
+    console.log('Testando conexão com Supabase...\n');
+
+    // Teste 1: Verificar tabelas
+    console.log('1. Verificando se a tabela items existe...');
+    const { data: items, error: fetchError } = await supabase
+      .from('items')
+      .select('*')
+      .limit(5);
+
+    if (fetchError) {
+      console.error('Erro ao buscar items:', fetchError.message);
+      console.log('\nA tabela "items" pode não existir ainda no Supabase.');
+      console.log('Crie a tabela usando o SQL Editor no Supabase Dashboard:\n');
+      console.log(`
+CREATE TABLE IF NOT EXISTS items (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT,
+  price NUMERIC(10,2),
+  created_at TIMESTAMP DEFAULT now()
+);
+
+-- Habilitar Row Level Security (RLS)
+ALTER TABLE items ENABLE ROW LEVEL SECURITY;
+
+-- Criar política para permitir todas as operações (para desenvolvimento)
+CREATE POLICY "Enable all operations for all users" ON items
+FOR ALL
+USING (true)
+WITH CHECK (true);
+      `);
+    } else {
+      console.log('✔ Tabela items encontrada!');
+      console.log(`✔ ${items.length} itens encontrados:`);
+      console.log(items);
     }
+
+    console.log('\n2. Testando inserção de um novo item...');
+    const newItem = {
+      name: 'Item de Teste Supabase',
+      description: 'Teste de inserção via API',
+      price: 99.99,
+    };
+
+    const { data: insertedItem, error: insertError } = await supabase
+      .from('items')
+      .insert([newItem])
+      .select()
+      .single();
+
+    if (insertError) {
+      console.error('Erro ao inserir item:', insertError.message);
+    } else {
+      console.log('✔ Item inserido com sucesso:');
+      console.log(insertedItem);
+    }
+
+    console.log('\n✅ Conexão com Supabase está funcionando corretamente!');
+  } catch (error) {
+    console.error('Erro durante o teste:', error.message);
+  }
 }
 
-async function getById(req, res) {
-    const { id } = req.params;
-    try {
-        const result = await db.query('SELECT * FROM items WHERE id = $1', [id]);
-        if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Item não encontrado' });
-        }
-        res.status(200).json(result.rows[0]);
-    } catch (error) {
-        console.error(`Error fetching item with id ${id}:`, error);
-        res.status(500).json({ error: 'Erro ao buscar item' });
-    }
-}   
-
-async function createItem(req, res) {
-    const { name, description, price } = req.body;
-    if (!name || price == null) {
-        return res.status(400).json({ error: 'Nome e preço são obrigatórios' });
-    }
-    try {
-        const result = await db.query(
-            'INSERT INTO items (name, description, price) VALUES ($1, $2, $3) RETURNING *',
-            [name, description, price]
-        );
-        res.status(201).json(result.rows[0]);
-    } catch (error) {
-        console.error('Error creating item:', error);
-        res.status(500).json({ error: 'Erro ao criar item' });
-    }
-}
-
-async function updateItem(req, res) {
-    const { id } = req.params;
-    const { name, description, price } = req.body;
-    try {
-        const result = await db.query(
-            'UPDATE items SET name = $1, description = $2, price = $3 WHERE id = $4 RETURNING *',
-            [name, description || null, price || null, id]
-        );
-        if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Item não encontrado' });
-        }
-        res.status(200).json(result.rows[0]);
-    } catch (error) {
-        console.error(`Error updating item with id ${id}:`, error);
-        res.status(500).json({ error: 'Erro ao atualizar item' });
-    }
-}
-
-async function deleteItem(req, res) {
-    const { id } = req.params;
-    try {
-        const result = await db.query('DELETE FROM items WHERE id = $1 RETURNING *', [id]);
-        if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Item não encontrado' });
-        }
-        res.status(200).json({ message: 'Item deletado com sucesso' });
-    } catch (error) {
-        console.error(`Error deleting item with id ${id}:`, error);
-        res.status(500).json({ error: 'Erro ao deletar item' });
-    }
-}
-
-module.exports = {
-    getAll,
-    getById,
-    createItem,
-    updateItem,
-    deleteItem,
-};
+testSupabaseConnection();

@@ -39,20 +39,19 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3000;
-const server = app.listen(PORT, '0,0,0,0', () => {
-    const address = server.address();
-    console.log(`Server is runnig on port ${PORT}`);
+const server = app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
     console.log(`Local: http://localhost:${PORT}`);
-    console.log(`Network: http://${require('os'). hostname()}:${PORT}`);
+    console.log(`Network: http://${require('os').hostname()}:${PORT}`);
     console.log('Press CTRL+C to quit');
 });
 
 //Tratamento de erros não capturados
 server.on('error', (err) => {
-    if (error.sycall !== 'listen') {
-        throw error;
+    if (err.syscall !== 'listen') {
+        throw err;
     }
-    switch (error.code) {
+    switch (err.code) {
         case 'EACCES':
             console.error(`Port ${PORT} requires elevated privileges`);
             process.exit(1);
@@ -62,6 +61,6 @@ server.on('error', (err) => {
             process.exit(1);
             break;
         default:
-            throw error;        
+            throw err;        
     }
 });
